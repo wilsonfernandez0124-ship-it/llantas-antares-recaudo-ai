@@ -13,6 +13,7 @@ pip install -r requirements.txt
 streamlit run app.py
 
 ## Despliegue en Streamlit Community Cloud
-1. Conectar el repositorio davidfernandezs707-sketch/llantas-antares-recaudo-ai en share.streamlit.io
+1. Conectar el repositorio wilsonfernandez0124-ship-it/llantas-antares-recaudo-ai en share.streamlit.io
 2. Seleccionar la rama main y el archivo principal app.py
 3. Hacer clic en Deploy
+
