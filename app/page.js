@@ -7,6 +7,7 @@ const METRICAS_MODELO = {
   algoritmo: "Gradient Boosting Classifier (scikit-learn)",
   accuracy: 86.75,
   rocAuc: 0.8153,
+  mae: 16.8, // <-- Reemplaza este valor con el % exacto que te arroje Colab
   matrizConfusion: {
     vn: 827,
     fp: 45,
@@ -31,9 +32,10 @@ function formatoCOP(valor) {
 
 export default function HomePage() {
   const [tabActiva, setTabActiva] = useState("simulador");
-  const [valorRm, setValorRm] = useState(1850000);
-  const [abonoDia1, setAbonoDia1] = useState(250000);
-  const [comprasPrevias, setComprasPrevias] = useState(2);
+  const [valorRm, setValorRm] = useState(3200000);
+  const [abonoDia1, setAbonoDia1] = useState(0);
+  const [comprasPrevias, setComprasPrevias] = useState(5);
+  const [verDetalles, setVerDetalles] = useState(true);
   const [resultadosLote, setResultadosLote] = useState([]);
   const [errorCsv, setErrorCsv] = useState("");
 
@@ -52,6 +54,9 @@ export default function HomePage() {
     }
 
     const probPct = pred.probabilidadLento * 100;
+    const limiteInferior = Math.max(0, probPct - METRICAS_MODELO.mae);
+    const limiteSuperior = Math.min(100, probPct + METRICAS_MODELO.mae);
+
     let nivelRiesgo = "BAJO";
     let recomendacion =
       "Cliente con comportamiento saludable. Aprobar condiciones estándar de crédito y seguimiento preventivo habitual.";
@@ -74,6 +79,8 @@ export default function HomePage() {
       clase: pred.clase,
       probabilidadLento: pred.probabilidadLento,
       probPct,
+      limiteInferior,
+      limiteSuperior,
       nivelRiesgo,
       recomendacion,
     };
@@ -203,7 +210,10 @@ export default function HomePage() {
             <span className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0" />
             <div>
               <p className="font-semibold text-slate-200">Gradient Boosting Activo</p>
-              <p className="text-slate-400">Accuracy: 86.75% · ROC-AUC: 0.815</p>
+              <p className="text-slate-400">
+                Accuracy: {METRICAS_MODELO.accuracy}% · AUC: {METRICAS_MODELO.rocAuc} · MAE: ±
+                {METRICAS_MODELO.mae}%
+              </p>
             </div>
           </div>
         </div>
@@ -320,9 +330,9 @@ export default function HomePage() {
                     <button
                       type="button"
                       onClick={() => {
-                        setValorRm(4500000);
+                        setValorRm(3200000);
                         setAbonoDia1(0);
-                        setComprasPrevias(0);
+                        setComprasPrevias(5);
                       }}
                       className="text-xs px-3 py-1.5 rounded-md bg-rose-50 text-rose-700 hover:bg-rose-100 font-medium"
                     >
@@ -355,7 +365,8 @@ export default function HomePage() {
               </div>
             </section>
 
-            <section className="lg:col-span-7 flex flex-col gap-6">
+            <section className="lg:col-span-7 flex flex-col gap-5">
+              {/* Tarjeta Principal con Predicción Central, Límite Inferior y Límite Superior */}
               <div
                 className={`rounded-xl border p-6 shadow-sm ${
                   evaluacion.clase === 1
@@ -363,22 +374,58 @@ export default function HomePage() {
                     : "bg-emerald-50/70 border-emerald-200"
                 }`}
               >
-                <span
-                  className={`inline-block px-3 py-1 rounded-full text-xs font-bold uppercase ${
-                    evaluacion.clase === 1
-                      ? "bg-rose-600 text-white"
-                      : "bg-emerald-600 text-white"
-                  }`}
-                >
-                  {evaluacion.clase === 1 ? "Alerta: Recaudo Lento" : "Recaudo Normal"}
-                </span>
-                <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-3">
-                  Probabilidad de Retraso: {evaluacion.probPct.toFixed(1)}%
-                </h3>
-                <p className="text-sm text-slate-600 mt-1">
-                  Nivel de Riesgo Comercial: <strong>{evaluacion.nivelRiesgo}</strong> · Saldo
-                  financiado: <strong>{formatoCOP(evaluacion.vRm - evaluacion.abono)}</strong>
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                  <span
+                    className={`inline-block px-3 py-1 rounded-full text-xs font-bold uppercase ${
+                      evaluacion.clase === 1
+                        ? "bg-rose-600 text-white"
+                        : "bg-emerald-600 text-white"
+                    }`}
+                  >
+                    {evaluacion.clase === 1 ? "Alerta: Recaudo Lento" : "Recaudo Normal"}
+                  </span>
+                  <span className="text-xs font-medium text-slate-600">
+                    Nivel de Riesgo: <strong>{evaluacion.nivelRiesgo}</strong> · Saldo:{" "}
+                    <strong>{formatoCOP(evaluacion.vRm - evaluacion.abono)}</strong>
+                  </span>
+                </div>
+
+                {/* Bloque de 3 indicadores: Límite Inferior | Predicción Central | Límite Superior */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-2">
+                  <div className="bg-white/90 rounded-xl border border-slate-200/90 p-4 text-center">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      Límite Inferior
+                    </p>
+                    <p className="text-2xl font-extrabold text-slate-800 mt-1">
+                      {evaluacion.limiteInferior.toFixed(1)}%
+                    </p>
+                    <p className="text-[11px] text-slate-400 mt-0.5">
+                      Central − MAE ({METRICAS_MODELO.mae}%)
+                    </p>
+                  </div>
+
+                  <div className="bg-white rounded-xl border-2 border-slate-900 p-4 text-center shadow-sm">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-900">
+                      Predicción Central
+                    </p>
+                    <p className="text-3xl font-extrabold text-slate-900 mt-1">
+                      {evaluacion.probPct.toFixed(1)}%
+                    </p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">Estimación base del modelo</p>
+                  </div>
+
+                  <div className="bg-white/90 rounded-xl border border-slate-200/90 p-4 text-center">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      Límite Superior
+                    </p>
+                    <p className="text-2xl font-extrabold text-slate-800 mt-1">
+                      {evaluacion.limiteSuperior.toFixed(1)}%
+                    </p>
+                    <p className="text-[11px] text-slate-400 mt-0.5">
+                      Central + MAE ({METRICAS_MODELO.mae}%)
+                    </p>
+                  </div>
+                </div>
 
                 <div className="mt-6">
                   <div className="flex justify-between text-xs font-semibold text-slate-600 mb-1.5">
@@ -401,36 +448,55 @@ export default function HomePage() {
                 </div>
               </div>
 
+              {/* Desplegable: Detalles Técnicos con el desglose explícito */}
+              <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setVerDetalles(!verDetalles)}
+                  className="w-full px-6 py-3.5 flex items-center justify-between text-left text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+                >
+                  <span>{verDetalles ? "⌄" : "›"} Ver detalles técnicos del cálculo</span>
+                  <span className="text-xs font-normal text-slate-400">
+                    Margen de Error (MAE): ±{METRICAS_MODELO.mae}%
+                  </span>
+                </button>
+
+                {verDetalles && (
+                  <div className="px-6 pb-5 pt-3 border-t border-slate-100 space-y-2 text-sm text-slate-700">
+                    <p>
+                      <strong>Predicción Central:</strong> {evaluacion.probPct.toFixed(2)}% (Score
+                      exacto: {evaluacion.probabilidadLento.toFixed(4)})
+                    </p>
+                    <p>
+                      <strong>Límite Inferior:</strong> {evaluacion.limiteInferior.toFixed(2)}%{" "}
+                      <span className="text-xs text-slate-400">
+                        (Predicción Central − MAE)
+                      </span>
+                    </p>
+                    <p>
+                      <strong>Límite Superior:</strong> {evaluacion.limiteSuperior.toFixed(2)}%{" "}
+                      <span className="text-xs text-slate-400">
+                        (Predicción Central + MAE)
+                      </span>
+                    </p>
+                    <p>
+                      <strong>Margen de Error (MAE):</strong> ±{METRICAS_MODELO.mae.toFixed(2)}%
+                    </p>
+                    <p>
+                      <strong>Perfil de Operación:</strong> RM {formatoCOP(evaluacion.vRm)} | Abono
+                      Día 1: {(evaluacion.pctAbono * 100).toFixed(1)}% | Compras Previas:{" "}
+                      {evaluacion.compras}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* Acción Sugerida */}
               <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
                 <h4 className="text-base text-slate-900 font-bold mb-2">
                   Acción Sugerida para Cartera y Crédito
                 </h4>
                 <p className="text-sm text-slate-700 leading-relaxed">{evaluacion.recomendacion}</p>
-
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 pt-5 border-t border-slate-100">
-                  <div className="bg-slate-50 p-3 rounded-lg">
-                    <p className="text-xs text-slate-500">Valor RM</p>
-                    <p className="text-sm font-bold text-slate-900 mt-0.5">
-                      {formatoCOP(evaluacion.vRm)}
-                    </p>
-                  </div>
-                  <div className="bg-slate-50 p-3 rounded-lg">
-                    <p className="text-xs text-slate-500">Abono Día 1</p>
-                    <p className="text-sm font-bold text-slate-900 mt-0.5">
-                      {formatoCOP(evaluacion.abono)}
-                    </p>
-                  </div>
-                  <div className="bg-slate-50 p-3 rounded-lg">
-                    <p className="text-xs text-slate-500">% Abono Inicial</p>
-                    <p className="text-sm font-bold text-slate-900 mt-0.5">
-                      {(evaluacion.pctAbono * 100).toFixed(1)}%
-                    </p>
-                  </div>
-                  <div className="bg-slate-50 p-3 rounded-lg">
-                    <p className="text-xs text-slate-500">Compras Previas</p>
-                    <p className="text-sm font-bold text-slate-900 mt-0.5">{evaluacion.compras}</p>
-                  </div>
-                </div>
               </div>
             </section>
           </div>
@@ -564,13 +630,13 @@ export default function HomePage() {
 
         {tabActiva === "metricas" && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-12 grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="lg:col-span-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
                 <p className="text-xs font-semibold text-slate-500 uppercase">Modelo Ganador</p>
-                <p className="text-xl font-bold text-slate-900 mt-1">
+                <p className="text-lg font-bold text-slate-900 mt-1">
                   {METRICAS_MODELO.algoritmo}
                 </p>
-                <p className="text-xs text-slate-500 mt-1">100 árboles de decisión · random_state=42</p>
+                <p className="text-xs text-slate-500 mt-1">100 árboles · random_state=42</p>
               </div>
               <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
                 <p className="text-xs font-semibold text-slate-500 uppercase">
@@ -579,7 +645,7 @@ export default function HomePage() {
                 <p className="text-2xl font-extrabold text-emerald-600 mt-1">
                   {METRICAS_MODELO.accuracy}%
                 </p>
-                <p className="text-xs text-slate-500 mt-1">Sobre conjunto de prueba (n = 1,011)</p>
+                <p className="text-xs text-slate-500 mt-1">Conjunto de prueba (n = 1,011)</p>
               </div>
               <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
                 <p className="text-xs font-semibold text-slate-500 uppercase">
@@ -588,7 +654,16 @@ export default function HomePage() {
                 <p className="text-2xl font-extrabold text-slate-900 mt-1">
                   {METRICAS_MODELO.rocAuc}
                 </p>
-                <p className="text-xs text-slate-500 mt-1">Capacidad de discriminación de riesgo</p>
+                <p className="text-xs text-slate-500 mt-1">Capacidad de discriminación</p>
+              </div>
+              <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                <p className="text-xs font-semibold text-slate-500 uppercase">
+                  Error Absoluto Medio (MAE)
+                </p>
+                <p className="text-2xl font-extrabold text-amber-600 mt-1">
+                  ±{METRICAS_MODELO.mae}%
+                </p>
+                <p className="text-xs text-slate-500 mt-1">Margen de calibración probabilística</p>
               </div>
             </div>
 
